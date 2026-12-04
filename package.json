@@ -1,0 +1,20 @@
+{
+  "name": "srv-autenticacion",
+  "version": "1.0.0",
+  "description": "Microservicio de autenticación: registro con verificación por correo (EmailJS), login, OAuth 2.0 con Google y Facebook y emisión de JWT",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "engines": { "node": ">=20.12" },
+  "license": "ISC",
+  "dependencies": {
+    "@emailjs/nodejs": "^5.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "postgres": "^3.4.5"
+  }
+}
