@@ -7,15 +7,15 @@
   "variable": [
     {
       "key": "auth_url",
-      "value": "https://TU-SRV-AUTENTICACION.onrender.com"
+      "value": "https://srv-autenticacion-5hbt.onrender.com"
     },
     {
       "key": "gestion_url",
-      "value": "https://TU-SRV-GESTION.onrender.com"
+      "value": "https://srv-gestion-dhws.onrender.com"
     },
     {
       "key": "reportes_url",
-      "value": "https://TU-SRV-REPORTES.onrender.com"
+      "value": "https://srv-reportes-wsfa.onrender.com"
     },
     {
       "key": "correo",

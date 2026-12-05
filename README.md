@@ -6,9 +6,9 @@ Backend en Node.js/Express con **tres microservicios** independientes que se con
 
 | Microservicio | Rama | Puerto local | Datos | Plataforma | Dirección pública |
 |---|---|---|---|---|---|
-| Autenticación | `srv-autenticacion` | 3001 | esquema `authentication` | _Render / Vercel_ | _https://…_ |
-| Gestión de personal | `srv-gestion` | 3000 | esquema `personal_management` | _Render / Vercel_ | _https://…_ |
-| Reportes (PDF) | `srv-reportes` | 3002 | sin base propia | _Render / Vercel_ | _https://…_ |
+| Autenticación | `srv-autenticacion` | 3001 | esquema `authentication` | Render | https://srv-autenticacion-5hbt.onrender.com |
+| Gestión de personal | `srv-gestion` | 3000 | esquema `personal_management` | Render | https://srv-gestion-dhws.onrender.com |
+| Reportes (PDF) | `srv-reportes` | 3002 | sin base propia | Render | https://srv-reportes-wsfa.onrender.com |
 
 > Complete las direcciones y la plataforma al desplegar. La rama `main` no se despliega.
 
@@ -139,7 +139,7 @@ Se usa **`pdfkit`**, declarado en `dependencies` de `srv-reportes/package.json`.
 
 ## Pendiente antes de entregar
 
-- [ ] Direcciones públicas y plataforma en la tabla de arriba
-- [ ] Capturas en `docs/evidencias/` (sin secretos visibles)
-- [ ] `docs/reporte_ejemplo.pdf` descargado del sistema desplegado
-- [ ] Colección de Postman apuntando a las direcciones desplegadas
+- [x] Direcciones públicas y plataforma en la tabla de arriba
+- [x] Capturas en `docs/evidencias/` (sin secretos visibles)
+- [x] `docs/reporte_ejemplo.pdf` descargado del sistema desplegado
+- [x] Colección de Postman apuntando a las direcciones desplegadas
