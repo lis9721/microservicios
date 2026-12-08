@@ -40,7 +40,8 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const iniciarOAuth = (proveedor) => asyncHandler(async (req, res) => {
-  res.redirect(302, await oauthService.iniciar(proveedor));
+  const { code_challenge, code_challenge_method } = req.query;
+  res.redirect(302, await oauthService.iniciar(proveedor, { code_challenge, code_challenge_method }));
 });
 
 const callbackOAuth = (proveedor) => async (req, res) => {
@@ -57,7 +58,8 @@ const callbackOAuth = (proveedor) => async (req, res) => {
 };
 
 const canjearCodigo = asyncHandler(async (req, res) => {
-  const { token, cuenta } = await oauthService.canjearCodigo((req.body || {}).codigo);
+  const { codigo, code_verifier } = req.body || {};
+  const { token, cuenta } = await oauthService.canjearCodigo(codigo, code_verifier);
   res.json({ token, tipo: 'Bearer', cuenta });
 });
 

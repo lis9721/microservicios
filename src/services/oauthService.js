@@ -1,5 +1,6 @@
 // Flujo Authorization Code manejado por el backend (state aleatorio, vinculación por correo,
-// código de un solo uso). El JWT nunca viaja en la URL.
+// código de un solo uso). El JWT nunca viaja en la URL. Se protege el código con PKCE (S256).
+const crypto = require('crypto');
 const repo = require('../repositories/cuentaRepository');
 const Cuenta = require('../models/Cuenta');
 const EstrategiaFactory = require('../patterns/EstrategiaFactory');
@@ -11,15 +12,22 @@ const { crearError, registrarError } = require('../utils/helpers');
 const MINUTOS_STATE = 10;
 const MINUTOS_CODIGO = 5;
 
+const RE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
+const RE_VERIFIER = /^[A-Za-z0-9_-]{43,128}$/;
+
 const redirectUri = (proveedor) => `${environment.publicUrl}/api/auth/${proveedor}/callback`;
+const desafioDe = (verifier) => crypto.createHash('sha256').update(verifier).digest('base64url');
 
 class OAuthService {
-  // Paso 1: genera el state, lo guarda y devuelve la URL del proveedor
-  async iniciar(proveedor) {
+  // Paso 1: valida el PKCE, genera el state, lo guarda y devuelve la URL del proveedor.
+  async iniciar(proveedor, { code_challenge, code_challenge_method } = {}) {
+    if (code_challenge_method !== 'S256' || !RE_CHALLENGE.test(String(code_challenge || ''))) {
+      throw crearError('Falta un code_challenge PKCE válido (método S256)', 400);
+    }
     try {
       const estrategia = EstrategiaFactory.crear(proveedor);
       const state = tokenAleatorio(16);
-      await repo.guardarState(hashCodigo(state), proveedor, MINUTOS_STATE);
+      await repo.guardarState(hashCodigo(state), proveedor, MINUTOS_STATE, code_challenge);
       return estrategia.urlAutorizacion(state, redirectUri(proveedor));
     } catch (error) {
       registrarError('OAuthService.iniciar', error);
@@ -35,7 +43,8 @@ class OAuthService {
       throw crearError(`Se canceló el ingreso con ${proveedor} o el proveedor lo rechazó`, 401);
     }
     if (!state || !code) throw crearError('Faltan parámetros en la respuesta del proveedor', 400);
-    if (!(await repo.consumirState(hashCodigo(String(state)), proveedor))) {
+    const estado = await repo.consumirState(hashCodigo(String(state)), proveedor);
+    if (!estado) {
       throw crearError('El parámetro state es inválido o venció. Inicie el ingreso de nuevo', 400);
     }
 
@@ -43,7 +52,7 @@ class OAuthService {
     const cuenta = await this.#crearOVincular(perfil);
 
     const codigo = tokenAleatorio(32);
-    await repo.guardarCodigoOAuth(hashCodigo(codigo), cuenta.id, MINUTOS_CODIGO);
+    await repo.guardarCodigoOAuth(hashCodigo(codigo), cuenta.id, MINUTOS_CODIGO, estado.code_challenge);
     return codigo;
   }
 
@@ -73,15 +82,24 @@ class OAuthService {
     return cuenta;
   }
 
-  // Paso 3: el cliente cambia el código por el JWT
-  async canjearCodigo(codigo) {
+  // Paso 3: el cliente cambia el código y code_verifier por el JWT.
+  async canjearCodigo(codigo, verifier) {
     const invalido = () => crearError('El código es inválido, ya se usó o venció', 401);
     if (!codigo || typeof codigo !== 'string') throw invalido();
 
-    const cuentaId = await repo.consumirCodigoOAuth(hashCodigo(codigo));
-    if (!cuentaId) throw invalido();
+    // El código se consume incluso si falla el verifier: no admite intentos repetidos.
+    const filaCodigo = await repo.consumirCodigoOAuth(hashCodigo(codigo));
+    if (!filaCodigo) throw invalido();
 
-    const fila = await repo.buscarPorId(cuentaId);
+    const esperado = Buffer.from(filaCodigo.code_challenge || '');
+    const recibido = Buffer.from(
+      typeof verifier === 'string' && RE_VERIFIER.test(verifier) ? desafioDe(verifier) : ''
+    );
+    if (!esperado.length || esperado.length !== recibido.length || !crypto.timingSafeEqual(esperado, recibido)) {
+      throw invalido();
+    }
+
+    const fila = await repo.buscarPorId(filaCodigo.cuenta_id);
     if (!fila) throw invalido();
     const cuenta = Cuenta.desdeFila(fila);
     return { token: firmarToken(cuenta), cuenta };

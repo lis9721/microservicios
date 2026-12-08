@@ -97,37 +97,40 @@ class CuentaRepository {
   }
 
   // ---- state de OAuth (en base de datos: el servicio puede reiniciarse o tener varias instancias)
-  async guardarState(stateHash, proveedor, minutos) {
+  // Guarda también el code_challenge de PKCE que envió la app al iniciar el ingreso.
+  async guardarState(stateHash, proveedor, minutos, codeChallenge) {
     const sql = obtenerSql();
     await sql`
-      INSERT INTO authentication.oauth_state (state_hash, proveedor, expira)
-      VALUES (${stateHash}, ${proveedor}, now() + make_interval(mins => ${minutos}))`;
+      INSERT INTO authentication.oauth_state (state_hash, proveedor, expira, code_challenge)
+      VALUES (${stateHash}, ${proveedor}, now() + make_interval(mins => ${minutos}), ${codeChallenge})`;
   }
 
+  // Devuelve la fila consumida ({ code_challenge }) o null si el state no existe o venció.
   async consumirState(stateHash, proveedor) {
     const sql = obtenerSql();
-    const filas = await sql`
+    const [fila] = await sql`
       DELETE FROM authentication.oauth_state
       WHERE state_hash = ${stateHash} AND proveedor = ${proveedor} AND expira > now()
-      RETURNING state_hash`;
-    return filas.length === 1;
+      RETURNING code_challenge`;
+    return fila || null;
   }
 
-  // ---- Código de un solo uso que el cliente cambia por el JWT
-  async guardarCodigoOAuth(codigoHash, cuentaId, minutos) {
+  // ---- Código de un solo uso que el cliente cambia por el JWT (atado al code_challenge)
+  async guardarCodigoOAuth(codigoHash, cuentaId, minutos, codeChallenge) {
     const sql = obtenerSql();
     await sql`
-      INSERT INTO authentication.oauth_codigo (codigo_hash, cuenta_id, expira)
-      VALUES (${codigoHash}, ${cuentaId}, now() + make_interval(mins => ${minutos}))`;
+      INSERT INTO authentication.oauth_codigo (codigo_hash, cuenta_id, expira, code_challenge)
+      VALUES (${codigoHash}, ${cuentaId}, now() + make_interval(mins => ${minutos}), ${codeChallenge})`;
   }
 
+  // Devuelve { cuenta_id, code_challenge } o null si el código no existe, ya se usó o venció.
   async consumirCodigoOAuth(codigoHash) {
     const sql = obtenerSql();
     const [fila] = await sql`
       UPDATE authentication.oauth_codigo SET usado = true
       WHERE codigo_hash = ${codigoHash} AND usado = false AND expira > now()
-      RETURNING cuenta_id`;
-    return fila ? fila.cuenta_id : null;
+      RETURNING cuenta_id, code_challenge`;
+    return fila || null;
   }
 }
 
